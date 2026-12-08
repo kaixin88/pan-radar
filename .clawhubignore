@@ -1,0 +1,10 @@
+# 发到 ClawHub 时不带这些
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+cookie.txt
+.pan-radar/
+.cache/
+*.log
