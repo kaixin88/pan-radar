@@ -52,7 +52,7 @@ GET https://api.baoku.us.ci/api/search?q=微信&with_links=1&page_size=20&page=1
 四个必须知道的坑：
 
 1. **中文是 bigram 倒排**：搜「流浪地球」返回的是「共生地球」「《流浪地球》」混着，脚本必须按标题本地复核。
-   实测「沙丘」「三体」「庆余年」「繁花」都是 0 条——**它偏软件/游戏/电子书，影视覆盖很弱**（影视分类仅 43 条）。
+   实测几部常见作品名（含同名的书与影视）都是 0 条——**它偏软件/游戏/电子书，影视覆盖很弱**（影视分类仅 43 条）。
 2. **多词查询服务端直接返回 0**：`q=Photoshop` → total=3，但 `q=Photoshop 2024` / `q=Photoshop2024` / `q=Office 2021` 全是 total=0。
    空格与「词+版本号」组合会把 bigram 序列打断。脚本已加退化：整串 0 条时用最长 token 重搜一次，再用原词在本地复核
    （`_baoku_fetch` 的 `match_kw`），所以「Photoshop 2024」不会因为服务端特性而漏查。
@@ -87,27 +87,27 @@ Content-Type: application/json
 ```
 
 **必须用 `res=all` 而不是 `res=merge`。** merge 会把 `work_title` 丢掉，而 `work_title`
-才是「这条链接具体是什么规格」的信息源——`note` 只重复消息标题。实测对比「庆余年」：
+才是「这条链接具体是什么规格」的信息源——`note` 只重复消息标题。实测对比某长剧：
 
 | 字段 | 值 | 评价 |
 |---|---|---|
-| `note`（merge 层） | `庆余年 第二季（2024）` | 只有作品名，无法区分版本 |
-| `work_title`（results 层） | `庆余年 第二季（2024） - 🔥🔥《庆余年》【4K】【国语.中字】【WEB-DL】【1-2季合集】` | 真实规格都在这 |
+| `note`（merge 层） | `某剧 第二季（2024）` | 只有作品名，无法区分版本 |
+| `work_title`（results 层） | `某剧 第二季（2024） - 🔥🔥《某剧》【4K】【国语.中字】【WEB-DL】【1-2季合集】` | 真实规格都在这 |
 
 返回（`res=all` 时同时给 `results` 和 `merged_by_type`）：
 
 ```json
 {"code":0,"data":{"total":108,
- "results":[{"title":"庆余年 第二季（2024）","content":"评分: 7.9 | 年份: 2024 | 海报: https://... | 详情页: https://...",
+ "results":[{"title":"某剧 第二季（2024）","content":"评分: 7.9 | 年份: 2024 | 海报: https://... | 详情页: https://...",
    "datetime":"2026-12-08T08:00:00+08:00","tags":["影视"],
    "links":[{"type":"quark","url":"https://pan.quark.cn/s/xxx","password":"",
-             "work_title":"庆余年 第二季（2024） - 🔥【4K】【全36集】","datetime":"0001-01-01T00:00:00Z"}]}],
+             "work_title":"某剧 第二季（2024） - 🔥【4K】【全36集】","datetime":"0001-01-01T00:00:00Z"}]}],
  "merged_by_type":{"quark":[{"url":"...","note":"...","datetime":"2026-12-01T14:20:54Z"}]}}}
 ```
 
 四个必须知道的坑：
 
-1. **一条消息能带 255 个链接。** 实测「庆余年」97 条消息 → 514 个链接（放大 5.3 倍），
+1. **一条消息能带 255 个链接。** 实测某长剧 97 条消息 → 514 个链接（放大 5.3 倍），
    其中两条消息贡献了 419 个（255 + 164），它们是**同一部剧的 419 份不同分享**，不是重复。
    脚本全部收下并按作品分组，`_MAX_LINKS_PER_MSG = 200` 只是防爆炸的兜底。
 2. **链接自带的 `datetime` 常常是 `0001-01-01`**（插件没返回分享时间），要能回落到消息层的 `datetime`。
@@ -118,11 +118,11 @@ Content-Type: application/json
 
 | 参数 | 有效 | 说明 |
 |---|---|---|
-| `cloud_types: ["quark"]` | ✅ | 「庆余年」全量 415 条 → 209 条。用户的网盘偏好直接下发，省一半流量 |
+| `cloud_types: ["quark"]` | ✅ | 某长剧全量 415 条 → 209 条。用户的网盘偏好直接下发，省一半流量 |
 | `filter: {include/exclude}` | ❌ | 传了不减少（415 → 415） |
 | `tags` 字段 | ❌ | 出现过 `下载:0`、`做种:7`、`完成:995` 这种垃圾值 |
 | `images` 字段 | ⚠️ | 该镜像 110/110 全空，没有封面图 |
-| `content` 里的评分/年份/海报 | ⚠️ | 只有部分源写（「繁花」97 条里 3 条有），按「有则显示」处理 |
+| `content` 里的评分/年份/海报 | ⚠️ | 只有部分源写（某部作品 97 条里 3 条有），按「有则显示」处理 |
 
 ## 2. ~~影视快搜~~（v0.2.2 已下线，代码已移除）
 
@@ -131,10 +131,10 @@ Content-Type: application/json
 多一个失效点。若日后要恢复，接口形态存档如下：
 
 ```http
-GET https://kuaisou.us.ci/v1/search?kw=庆余年&page=1&page_size=50
+GET https://kuaisou.us.ci/v1/search?kw=关键词&page=1&page_size=50
 ```
 
-返回 `{"ok":true,"total":1,"items":[{"title":"庆余年第二季","year":2024,"type":"tv","resources":[
+返回 `{"ok":true,"total":1,"items":[{"title":"某剧第二季","year":2024,"type":"tv","resources":[
 {"pan_type":"quark","quality":"2160p","share_url":"https://pan.quark.cn/s/…","passcode":null,
 "size_bytes":25250341121,"file_count":14,"availability":"active"}]}]}`
 

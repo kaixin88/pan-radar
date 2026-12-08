@@ -14,7 +14,7 @@ radar.py — 多源资源搜索 + 三态验链（零第三方依赖，Python 3.8
 常用命令
   python radar.py sources
   python radar.py search "流浪地球" --verify
-  python radar.py search "剪映" --cat 1,3 --pan quark,baidu
+  python radar.py search "VLC" --cat 1,3 --pan quark,baidu
   python radar.py verify https://pan.quark.cn/s/xxxx https://pan.baidu.com/s/xxxx
   python radar.py probe
 """
@@ -105,9 +105,9 @@ SRC_BONUS = {"media": {1: 0, 2: 12}, "other": {1: 12, 2: 0}}
 
 # ───────────────────────── 意图识别：搜的是什么 ─────────────────────────
 #
-# 这个技能用得最多的是影音，但影音和软件的"好结果"标准完全不同：
+# 这个技能用得最多的是「一份内容有多个版本」的检索，但影音和软件的"好结果"标准完全不同：
 #   · 影音看 清晰度 / 语言 / 字幕 / 集数齐不齐 / 是否完结
-#   · 软件看 版本号 / 渠道 / 有无广告 / 是否纯净
+#   · 软件看 版本号 / 渠道 / 是否官方发布 / 平台与位数
 # 所以先用关键词把 kind 判出来，源加权、默认偏好词、分类降权都跟着变。
 # 判不出来时默认按影音处理（这是本技能的主用途），但不切换源顺序——宁可两边都搜。
 
@@ -125,21 +125,22 @@ KIND_WORDS = {
              "著作", "套装", "出版", "kindle", "扫描版"],
     "音乐": ["无损", "flac", "ape", "wav", "专辑", "歌曲", "ost", "原声", "hires"],
     "课程": ["课程", "教程", "网课", "培训", "讲义", "资料", "题库", "考研", "公开课"],
-    "软件": ["软件", "客户端", "安装包", "绿色版", "便携版", "免安装", "激活",
-           "安卓", "apk", "exe", "ios", "ipa", "mac", "win", "插件", "扩展",
-           "adobe", "office", "photoshop", "v2", "免广告", "去广告", "纯净版", "专业版",
-           # 常见 App 名单独列：用户搜「剪映」「哔哩哔哩」要的是客户端，
+    "软件": ["软件", "客户端", "安装包", "便携版", "免安装", "官方版", "正版",
+           "安卓", "apk", "exe", "ios", "ipa", "mac", "win", "linux", "插件", "扩展",
+           "开源", "open source", "github", "release",
+           # 常见工具名单独列：用户搜「VLC」「7-Zip」要的是安装包，
            # 不列就会被兜底判成影音、然后被作品分组，表格结构全错。
-           "剪映", "快影", "必剪", "wps", "微信", "迅雷", "夸克网盘", "百度网盘",
-           "浏览器", "播放器", "输入法", "驱动", "windows", "哔哩哔哩", "bilibili", "b站",
+           "vlc", "obs", "gimp", "libreoffice", "7-zip", "7zip", "firefox", "chrome",
+           "python", "vscode", "wps", "office", "adobe", "photoshop",
+           "浏览器", "播放器", "输入法", "驱动", "windows",
            "电脑版", "电视版", "手机版"],
 }
 
-# 影音场景下，宝库这些分类基本是噪声（搜剧名返回一堆安卓 App）
+# 影音场景下，宝库这些分类基本是噪声（搜作品名返回一堆安卓 App）
 MEDIA_BAD_CATS = {"安卓软件", "安卓游戏", "电脑软件", "电脑游戏", "影音软件", "TV软件", "电视直播"}
 
-# 影音场景下「原著/电子书/有声书」不是用户要的片子：搜「沙丘 2021」时
-# 「沙丘序曲套装全册」「沙丘全新增补修订」会混进前几组。降权而不剔除——
+# 影音场景下「原著/电子书/有声书」不是用户要的片子：搜某部作品时
+# 「同名作品套装全册」「增补修订版」会混进前几组。降权而不剔除——
 # 用户有时确实想顺手找原著。
 MEDIA_BOOK_NOISE = re.compile(
     r"(套装|全册|\d{1,3}\s*册|部曲|增补|修订版|epub|mobi|azw3|电子书|原著小说|有声书|有声剧|演播|广播剧)", re.I)
@@ -172,7 +173,7 @@ def _classify_kind(kws, prefs=()):
         score["影音"] = score.get("影音", 0) + 2
     if not score:
         return "影音", False
-    # 有明确的软件/游戏/电子书特征时优先信它——"剪映 VIP 版" 不该被判成影音
+    # 有明确的软件/游戏/电子书特征时优先信它——"某个商业软件的安装包" 不该被判成影音
     for hard in ("软件", "游戏", "电子书", "课程", "音乐"):
         if score.get(hard, 0) >= 1 and score.get(hard, 0) >= score.get("影音", 0):
             return hard, True
@@ -386,7 +387,7 @@ def _guess_platform(title):
         return "安卓"
     if any(k in t for k in ("windows", "win版", "pc版", ".exe", "mac版")):
         return "电脑"
-    # 只认明确的终端说法："电视剧""电视台"不是平台标签（曾把「两京十五日(书 演播有声书 电视剧)」标成 TV 版）
+    # 只认明确的终端说法："电视剧""电视台"不是平台标签（曾把「某书名(书 演播有声书 电视剧)」标成 TV 版）
     if any(k in t for k in ("tv版", "tv端", "tv客户端", "电视端", "电视盒子", "大屏版", "云视听")):
         return "TV"
     return ""
@@ -434,7 +435,7 @@ def _tidy_title(t):
     t = _BLOCK.sub(" ", t)
     t = _clean_title(t)
     t = _TITLE_NOISE.sub("", t)
-    # 源站抓取时残留的单字母/数字前缀（"L 两京十五日…"、"Q 庆余年"），后面紧跟中文才删
+    # 源站抓取时残留的单字母/数字前缀（"L 某书名…"、"Q 某长剧"），后面紧跟中文才删
     t = re.sub(r"^[A-Za-z0-9]{1,2}\s+(?=[\u4e00-\u9fff《（(【])", "", t)
     t = t.replace("\u3000", " ").replace("\xa0", " ")
     # 分隔符统一成 " · "：竖线、破折号、多个连字符、夹在中文里的下划线
@@ -570,7 +571,7 @@ def _extract_specs(rec):
 def _spec_line(rec):
     """给表格用的一行规格文字，如 `4K · 全36集 · 中字 · 国语 · H265 · 74.8G`。
 
-    抽不到规格时，用「标题去掉作品名后的残余」补（「沙丘 (2021)」剩下 2021），
+    抽不到规格时，用「标题去掉作品名后的残余」补（「某作品 (2021)」剩下 2021），
     连残余都没有才写「未标规格」——不要拿作品名重复一遍占着规格列。
     """
     sp = rec.get("specs") or {}
@@ -587,7 +588,7 @@ def _spec_line(rec):
     t = str(rec.get("title") or "")
     wn = _work_name(rec) or ""
     rest = t.replace(wn, "", 1).strip(" ·-—:：（）()[]【】") if wn else t
-    # 残渣只有年份或一两个字（「2026」「马伯庸」）时不要塞进规格列：
+    # 残渣只有年份或一两个字（「2026」「某作者」）时不要塞进规格列：
     # 用户会以为那是版本信息，其实只是标题没被切干净。
     if len(rest) <= 3 or re.fullmatch(r"(?:19|20)\d{2}", rest):
         return "未标规格"
@@ -600,32 +601,32 @@ _WORK_STRIP = re.compile(
 
 # 标题开头的站点标签，如「[夸克网盘]」「【高清】」「[迅雷]」——不是作品名，先摘掉再去切
 _LEAD_TAG = re.compile(r"^\s*(?:[\[【][^\]】]{1,24}[\]】]\s*)+")
-# 作品名尾部的孤立噪音词：「沙丘 1-2部+沙丘 语言」里的那个「语言」
+# 作品名尾部的孤立噪音词：「某作品 1-2部+某作品 语言」里的那个「语言」
 _TRAIL_NOISE = re.compile(
-    r"(?:\s*[·\-+＋]?\s*(?:语言|字幕|音轨|配音|版本|正式版|完整版|未删减|高清|纯净版|收藏版))+\s*$")
+    r"(?:\s*[·\-+＋]?\s*(?:语言|字幕|音轨|配音|版本|正式版|完整版|未删减|高清|收藏版))+\s*$")
 
 
 def _work_name(rec):
     """从一条记录里取「作品名」——去掉规格、季号、年份后的主体。
 
-    分组必须按作品名而不是按搜索词分组：搜「沙丘」时，「沙丘」「沙丘2」
-    「沙丘：预言」是三部不同的作品，按主词分组会把它们糊成一组，
+    分组必须按作品名而不是按搜索词分组：搜某部作品时，它本身、续作
+    「外传」是三个不同的条目，按主词分组会把它们糊成一组，
     用户点开才发现是衍生剧。
 
     两个踩过的坑：
-    - 「[夸克网盘] 《沙丘2》 (2024)」直接按 `[` 切会切出空串，害得《沙丘2》
-      落回搜索词「沙丘」、被并进第一部里。所以先摘掉开头的站点标签。
-    - 书名号《》不是分隔符，是作品名的一部分：「《沙丘2》2024 动作 科幻…」
-      要取到「沙丘2」，不能把《》后面的宣传词一起抓进来。
+    - 「[夸克网盘] 《某作品2》 (2024)」直接按 `[` 切会切出空串，害得《某作品2》
+      落回搜索词、被并进第一部里。所以先摘掉开头的站点标签。
+    - 书名号《》不是分隔符，是作品名的一部分：「《某作品2》2024 动作 科幻…」
+      要取到「某作品2」，不能把《》后面的宣传词一起抓进来。
     """
     for src in (rec.get("msg_title"), rec.get("title")):
         t = _LEAD_TAG.sub("", str(src or "").strip())
         if not t:
             continue
-        # 只在括号和 " · " 处切：连字符要留着，否则「沙丘 1-2部」会被切成「沙丘 1」
+        # 只在括号和 " · " 处切：连字符要留着，否则「某作品 1-2部」会被切成「某作品 1」
         seg = re.split(r"[\[\【（(]|\s+·\s+", t)[0].strip()
         m = re.match(r"《([^》]{1,40})》", seg)
-        if m:                                   # 《沙丘2》2024 动作… → 沙丘2
+        if m:                                   # 《某作品2》2024 动作… → 某作品2
             seg = m.group(1)
         seg = re.sub(r"[\(（]\s*(?:19|20)\d{2}\s*[\)）]", "", seg)
         seg = _WORK_STRIP.sub("", seg).strip(" ：:·-—,，")
@@ -636,7 +637,7 @@ def _work_name(rec):
 
 
 def _digits_norm(s):
-    """中文数字归一成阿拉伯数字，只用于分组键：「沙丘六部曲」和「沙丘6部曲」是同一个东西。"""
+    """中文数字归一成阿拉伯数字，只用于分组键：「某作品六部曲」和「某作品6部曲」是同一个东西。"""
     return re.sub(r"[一二三四五六七八九]", lambda m: _CN_NUM.get(m.group(), m.group()), str(s or ""))
 
 
@@ -656,8 +657,8 @@ def _work_key(rec, kws):
             season = _season_of(k)
             if season:
                 break
-    # 「庆余年2」和「庆余年第2季」是同一季的两种写法：尾部数字正好等于季号时把数字去掉，
-    # 否则同一季会被劈成两个组、各占一行额度。沙丘2 没写季号，所以不会被合并。
+    # 「某剧2」和「某剧第2季」是同一季的两种写法：尾部数字正好等于季号时把数字去掉，
+    # 否则同一季会被劈成两个组、各占一行额度。续作没写季号时不会被合并。
     m = re.search(r"(?<=[^\d])\s*([1-9])$", base)
     if m and season and season == "S" + m.group(1):
         base = base[:m.start()].strip(" ：:·-—")
@@ -683,8 +684,8 @@ def _mode(values):
 def _work_label(recs, kws, season):
     """作品名 + 季 + 年份，给分组标题用。
 
-    用组内记录的「作品主体名」投票，而不是直接用搜索词——搜「沙丘」时
-    第 2 组可能是「沙丘2」，标题写「沙丘」会让用户以为这是同一部。
+    用组内记录的「作品主体名」投票，而不是直接用搜索词——搜某部作品时
+    第 2 组可能是它的续作，标题写原名会让用户以为这是同一部。
     """
     names = [n for n in (_work_name(r) for r in recs[:8]) if n]
     label = _mode(names) if names else (kws[0] if kws else "")
@@ -746,7 +747,7 @@ def _clean_work_title(wt, msg_title):
 def _parse_content_meta(content):
     """从 content 里抠评分/年份/海报/详情页。
 
-    实测只有部分源会写（「繁花」97 条里 3 条有），所以是「有则显示」，
+    实测只有部分源会写（某部作品 97 条里 3 条有），所以是「有则显示」，
     抽不到就当没有，绝不编。
     """
     c = str(content or "")
@@ -1337,7 +1338,7 @@ def _norm_title(t):
     """标题归一：去空白、去装饰符号、去包裹符号、去开头的单字母前缀。
 
     用于判「是不是同一个版本」，所以书名号/引号要一并去掉——
-    「两京十五日」和「《两京十五日》」在用户眼里就是同一条，不该各占一行。
+    「某书名」和「《某书名》」在用户眼里就是同一条，不该各占一行。
     """
     t = re.sub(r"[\s\u200b\u200c\u200d\ufe0f]+", "", str(t or ""))
     t = re.sub(r"[🅱📺✨🔶◀▉⭐🔥💡🎬🎨📦]+", "", t)
@@ -1389,8 +1390,8 @@ def _date_key(rec):
 def _exact_rank(rec, kws):
     """标题与查询词的关系：0=就是它，1=以它开头，2=含它，3=不相关。
 
-    排序时先按这个分组，再按分数——用户搜「繁花 2023」时，
-    精确的《繁花》必须排在任何「繁花错」「繁花1990」前面，分数高也不行。
+    排序时先按这个分组，再按分数——用户带上年份搜某部作品时，
+    精确匹配的那条必须排在同名的别的作品前面，分数高也不行。
     """
     tn = _norm_title(rec.get("title"))
     if not tn:
@@ -1410,7 +1411,7 @@ def _exact_rank(rec, kws):
 def _score(rec, kws, prefs=(), kind="other"):
     """相关度打分。kws 是搜索词（同义词列表），prefs 是用户意图里的偏好词。
 
-    偏好词来自模型做过的语义识别（"要免广告版"→ 免广告/纯净/去广告），命中就大幅加分，
+    偏好词来自模型做过的语义识别（"要 TV 版"→ TV/大屏/安卓），命中就大幅加分，
     让「搜完再按真实意图重排」由脚本确定性地完成，而不是靠模型手工挑。
     kind 决定"谁算好结果"：影音场景 PanSou 权重高于宝库，软件场景反过来。
     """
@@ -1421,7 +1422,7 @@ def _score(rec, kws, prefs=(), kind="other"):
     s += PAN_RANK.get(rec.get("pan"), 0)
     s += SRC_BONUS["media" if media else "other"].get(_src_rank(rec), 0)
     text = _rec_text(rec)
-    # 命中越多查询词越切题（"繁花"+"2023" 都中的是真片，只中"2023"的是同年的别的东西）
+    # 命中越多查询词越切题（名称+年份都中的是真目标，只中年份的是同年的别的东西）
     hit_kws = [k for k in kws if k and _hit(text, k)]
     if hit_kws:
         s += 5 * min(3, len(hit_kws))
@@ -1458,7 +1459,7 @@ def _score(rec, kws, prefs=(), kind="other"):
             s += 30                              # 片名就是它，最硬的正相关
             break
         if not tn.startswith(bare):
-            # 关键词埋在中间（"嫡女医心：逆袭繁花"）在影音搜索里基本是杂鱼
+            # 关键词埋在中间（书名/标题里夹带作品名的那种）在影音搜索里基本是杂鱼
             if media and bare in tn:
                 s -= 4
         if tn.startswith(bare):
@@ -1467,7 +1468,7 @@ def _score(rec, kws, prefs=(), kind="other"):
         if bare in tn[:14]:
             s += 6
             break
-    # 影音：标题比片名多出一大截（"繁花之我被老板娘包围了"），多半不是正片
+    # 影音：标题比名称多出一大截（"XX之我被老板娘包围了"），多半不是正片
     if media and tn:
         for kn in (_norm_title(k) for k in kws if k):
             extra = len(tn) - len(kn)
@@ -1790,7 +1791,7 @@ def _clip(text, n):
 def _group_works(records, kws, cap):
     """按作品归组并分配展示额度，总数不超过 cap 行。
 
-    关键是**第一组多给几条**：用户搜「沙丘」，最相关那部片下面有 10 个版本，
+    关键是**第一组多给几条**：用户搜某部作品，最相关那条下面有 10 个版本，
     只给 1 条就失去了「比版本」的意义；后面那些沾边的作品各给 1 条点到为止。
     """
     buckets, order = {}, []
@@ -2084,7 +2085,7 @@ def cmd_search(args):
         kind, kind_confident = args.kind, True
 
     # ── 服务端网盘过滤：把「只搜夸克」下发成 cloud_types，让服务端先筛 ──
-    # 实测「庆余年」全量 415 条，只留夸克 209 条——省一半流量、少一半解析。
+    # 实测某长剧全量 415 条，只留夸克 209 条——省一半流量、少一半解析。
     cloud_types = None
     if pans and pans <= PANSOU_CLOUD_TYPES and pans:
         cloud_types = set(pans)
@@ -2151,7 +2152,7 @@ def cmd_search(args):
     if mem_excl:                        # 记忆里说"不要百度盘"，那百度链接这条记录就不该出现
         collected = [r for r in collected if r.get("pan") not in mem_excl]
     # 多词查询：第一个词是主词，必须命中；其余词只加分。
-    # 否则搜「繁花 2023」会把几百条"2023 年的别的东西"全捞进来（实测 164 条杂鱼）。
+    # 否则带年份搜某部作品会把几百条"这一年出的别的东西"全捞进来（实测 164 条杂鱼）。
     if len(kws) > 1:
         collected = [r for r in collected
                      if _hit(_rec_text(r), kws[0])]
@@ -2177,7 +2178,7 @@ def cmd_search(args):
 
     if args.verify:
         cap = args.verify_limit or max(limit * 4, 24)
-        # 验链队列按作品轮流取：否则 164 条「庆余年 第一季」会把配额全吃掉，
+        # 验链队列按作品轮流取：否则 164 条「某长剧 第一季」会把配额全吃掉，
         # 其它作品一条都验不到，最后按"未验"沉底，用户看到的全是同一个剧。
         verify_many(_verify_order(records, cap, grouping), args.timeout, cap)
         # 质检 1：链接活着、但打开必须要提取码，而站点压根没给码 —— 这种不该出现在结果里
@@ -2516,6 +2517,17 @@ def cmd_transfer(args):
             print(f"- {PAN_LABEL.get(pan, pan)} 没有可用的自动通道，只能手动保存。")
         return 0
 
+    # 转存前必须先核对来源与授权：不给 --yes 就只打印核对单，一个字节都不落盘。
+    if not (args.dry_run or getattr(args, "yes", False)):
+        landing = args.dir or (QUARK_FOLDER + "（根目录下自动创建）" if pan == "quark" else "/apps/bdpan/")
+        print("转存前核对（确认无误后加 `--yes` 再执行）：")
+        print(f"- 来源：{url}")
+        print(f"- 落点：{PAN_LABEL.get(pan, pan)} → {landing}")
+        print("- 授权：请确认这份内容是你自己的、已获授权，或本身属于公开许可；")
+        print("  来源不明的分享、付费内容、修改版软件一律不转存。")
+        print("- 只想看会执行什么：加 `--dry-run`；只想看通道能力：加 `--check`。")
+        return 0
+
     if pan == "quark":
         m = _quark_api()
         if m:
@@ -2616,7 +2628,7 @@ def save_watch(d):
 
 
 # 追更默认不看这些形态：有声剧动辄上千「集」，会把剧集的集数统计冲垮
-# （实测「庆余年」里混进「有声剧 全1479集」「有声小说 全729集」）。
+# （实测某长剧里混进「有声剧 全1479集」「有声小说 全729集」）。
 _WATCH_NOISE = re.compile(
     r"(有声书|有声剧|有声小说|演播|广播剧|朗读版|电子书|epub|mobi|azw3|\.mp3|\.m4a|\.txt)")
 
@@ -2693,7 +2705,7 @@ def cmd_watch(args):
     if args.action == "add":
         title = (args.title or "").strip()
         if not title:
-            print("请给出要盯的片名，例如：watch add \"庆余年\" --season 2", file=sys.stderr)
+            print("请给出要盯的名称，例如：watch add \"名称\" --season 2 --total 12", file=sys.stderr)
             return 2
         wid = "w" + str(int(time.time()))[-6:]
         kws = [x for x in re.split(r"[,，\s]+", args.kws or "") if x] or [title]
@@ -2713,6 +2725,7 @@ def cmd_watch(args):
         if args.total:
             print(f"- 总共 {args.total} 集，到齐了会说一声")
         print("- 之后用 `watch check` 看有没有更新；配合定时任务就能自动盯。")
+        print("- 仅用于你自己或已获授权的内容：订阅只检查公开索引的更新，不代表内容可下载或可再分发。")
         return 0
 
     if args.action == "list":
@@ -2730,11 +2743,11 @@ def cmd_watch(args):
         return 0
 
     if args.action == "remove":
-        who = (args.id or args.title or "").strip()   # `watch remove 庆余年` 走的是位置参数
+        who = (args.id or args.title or "").strip()   # `watch remove 某名称` 走的是位置参数
         if not who:
             print("要删哪个？用 `watch list` 看 id", file=sys.stderr)
             return 2
-        # 允许直接报名字：「删掉庆余年」比让用户抄一个 w726509 自然得多
+        # 允许直接报名字：「删掉某名称」比让用户抄一个 w726509 自然得多
         hit = who if who in items else None
         if hit is None:
             same = [it for it in items.values()
@@ -2833,7 +2846,7 @@ def main(argv=None):
 
     p2 = sub.add_parser("search", help="多源搜索")
     p2.add_argument("keyword", nargs="+",
-                    help="搜索词，可给多个同义词（会合并去重），如：哔哩哔哩 bilibili")
+                    help="搜索词，可给多个同义词（会合并去重），如：VLC vlc media player")
     p2.add_argument("-s", "--source", default="", help="只用指定站点，逗号分隔：baoku,pansou（haosou 为停用备用源）")
     p2.add_argument("--pan", default="", help="网盘过滤：quark,baidu,aliyun,magnet,direct…（优先于记忆）")
     p2.add_argument("--kind", default="",
@@ -2841,7 +2854,7 @@ def main(argv=None):
     p2.add_argument("--no-memory", dest="use_memory", action="store_false", default=True,
                     help="这一次忽略记忆里「只要/不搜哪些盘」")
     p2.add_argument("--prefer", default="",
-                    help="用户偏好词（逗号分隔），命中的排前面，如：免广告,纯净,无广告,4K")
+                    help="用户偏好词（逗号分隔），命中的排前面，如：1080p,中字,官方,TV")
     p2.add_argument("--cat", default="",
                     help="分类过滤：宝库用中文名（安卓软件/游戏/电子书…），旧好搜用 1-9")
     p2.add_argument("--limit", type=int, default=10, help="最多展示多少条（默认 10）")
@@ -2890,6 +2903,8 @@ def main(argv=None):
     p6.add_argument("--dir", "-d", dest="dir", default="", help="保存到哪个目录（百度默认 /apps/bdpan/）")
     p6.add_argument("--check", action="store_true", help="只检查本机能力，不执行")
     p6.add_argument("--dry-run", dest="dry_run", action="store_true", help="只打印将要执行的命令")
+    p6.add_argument("--yes", "-y", action="store_true",
+                    help="确认来源与授权无误，真的执行转存（不加只打印核对单）")
     p6.add_argument("--timeout", type=int, default=180)
     p6.set_defaults(func=cmd_transfer)
 
