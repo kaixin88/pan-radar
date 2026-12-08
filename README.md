@@ -41,8 +41,8 @@ git clone https://github.com/kaixin88/pan-radar.git ~/.agents/skills/pan-radar
 
 也可以把整个目录打包成 zip，在客户端「设置 → 技能」里导入。
 
-> ⚠️ `SKILL.md` 里的命令用了 `{baseDir}` 占位符（WorkBuddy 的约定）。在别的客户端里跑，
-> 把它替换成实际的技能目录路径，例如 `python ~/.agents/skills/pan-radar/scripts/radar.py search "关键词"`。
+本仓库的 `SKILL.md` 用的是**标准写法**（脚本相对本技能目录引用，frontmatter 只有 `name` / `description` /
+`license` / `allowed-tools` / `metadata`），clone 到上表任一目录即可直接运行，不需要改任何路径。
 
 ## 用法
 
@@ -87,8 +87,8 @@ pan-radar/
 
 | 分支 | 用途 | 说明 |
 |---|---|---|
-| `main` | 完整版 | 面向自用 / 开源分发 |
-| `skillhub` | 商店上架版 | 为通过平台内容审核，示例与检索偏好词做了收窄 |
+| `main`（默认） | 完整版 · 跨 agent 通用 | 示例用真实作品与软件名，词表完整；脚本相对路径引用，任何客户端可直接跑 |
+| `skillhub` | 商店上架版 | 为通过平台内容审核，示例与检索偏好词做了收窄；沿用 WorkBuddy 的 `{baseDir}` 约定 |
 
 差异清单与同步规则见 [`docs/VERSIONS.md`](docs/VERSIONS.md)。**两个分支的代码逻辑相同**，差异集中在示例文案与少量词表。
 

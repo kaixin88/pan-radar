@@ -1,44 +1,28 @@
 ---
 name: pan-radar
-slug: pan-radar
-displayName: 网盘搜索神器
-version: 0.6.0
-summary: 一句话搜遍网盘：数十个资源站并行检索、逐条验链、按版本归组，只留 10 条以内真的能打开的
-license: MIT
-category: life-service
-platforms: WorkBuddy
-tags:
-  - 网盘搜索
-  - 链接检测
-  - 资源整理
-  - 夸克网盘
-  - 百度网盘
-  - 阿里云盘
-  - 转存
-  - 去重
 description: |-
   一个名字丢进去，回来的是能用的那几条。
-
   数十个资源站与镜像索引并行检索，一次同时打到夸克、百度、阿里、UC、迅雷、115、天翼、移动、
   123、PikPak 等 15 种网盘和磁力 / 电驴协议，覆盖 55 个分类——影视剧集、软件工具与客户端、
   游戏、电子书、音乐专辑、学习资料、公开课、设计素材、数据集，基本都在射程内。
-
   搜得广不难，难的是筛。原始结果常有几百条，真正能打开的只有几条，所以还有三道工序：
   验链——逐条测活，失效的、缺提取码的直接剔掉；
   归组——同一份资源的不同版本并到一起，同名的书和剧、第一季与第二季不会搅成一锅；
   优选——把清晰度、集数、语言字幕、年份、版本号抽出来，只留最值得看的 10 条以内，提取码拼进链接。
-
   用久了还会记住你：只搜夸克、不要百度、磁力别给我，说过一次就不用再说。
-
   另外两件顺手的事：
   手上这批链接还有效吗——批量跑一遍，可用与失效分两栏给你；
   追剧——订阅一部在更新的剧，有新集数时提示你，到了完结还能提醒你收工。
-
   搜到不等于可以用，请自行确认内容的授权与来源。
-tools:
-  - read
-  - exec
+license: MIT
+allowed-tools: "read, exec"
+metadata:
+  display_name: 网盘搜索神器
+  version: 0.6.0
+  homepage: https://github.com/kaixin88/pan-radar
 ---
+
+> **运行位置**：下面所有命令都在本技能目录下执行（即 `SKILL.md` 所在目录）。脚本只用 Python 标准库，无需安装任何依赖。
 
 # 网盘搜索神器
 
@@ -80,7 +64,7 @@ tools:
 ```bash
 # 名称 → 搜索词（英文名/别名一起给，命中面大一倍）
 # 规格与状态 → 偏好词（不进搜索词，否则搜不到）
-python {baseDir}/scripts/radar.py search "繁花" "Blossoms Shanghai" \
+python scripts/radar.py search "繁花" "Blossoms Shanghai" \
     --prefer "4K,国语,中字,全30集,完结"
 ```
 
@@ -112,7 +96,7 @@ python {baseDir}/scripts/radar.py search "繁花" "Blossoms Shanghai" \
 | **场景** | 拿来干什么？ | 装在电视上看 → 需要 TV 版或第三方 TV 客户端 |
 
 ```bash
-python {baseDir}/scripts/radar.py search "哔哩哔哩" "bilibili" "B站" \
+python scripts/radar.py search "哔哩哔哩" "bilibili" "B站" \
     --prefer "免广告,去广告,漫游,纯净,TV,大屏"
 ```
 
@@ -133,12 +117,12 @@ python {baseDir}/scripts/radar.py search "哔哩哔哩" "bilibili" "B站" \
 用户说过一次"我只要夸克和阿里""别给我百度""磁力我不要"，就该记住，以后每次搜索自动生效。
 
 ```bash
-python {baseDir}/scripts/radar.py prefs                            # 看当前记忆
-python {baseDir}/scripts/radar.py prefs --only quark,aliyun        # 以后只搜这两个
-python {baseDir}/scripts/radar.py prefs --exclude magnet,baidu     # 以后不搜这些
-python {baseDir}/scripts/radar.py prefs --only all                 # 取消"只要"限制
-python {baseDir}/scripts/radar.py prefs --exclude none             # 取消"不搜"限制
-python {baseDir}/scripts/radar.py prefs --reset                    # 全部清空
+python scripts/radar.py prefs                            # 看当前记忆
+python scripts/radar.py prefs --only quark,aliyun        # 以后只搜这两个
+python scripts/radar.py prefs --exclude magnet,baidu     # 以后不搜这些
+python scripts/radar.py prefs --only all                 # 取消"只要"限制
+python scripts/radar.py prefs --exclude none             # 取消"不搜"限制
+python scripts/radar.py prefs --reset                    # 全部清空
 ```
 
 规则：
@@ -151,23 +135,23 @@ python {baseDir}/scripts/radar.py prefs --reset                    # 全部清�
 
 ## 三、一条命令
 
-脚本位置 `{baseDir}/scripts/radar.py`，只用 Python 标准库，无需安装依赖。
+脚本位置 `scripts/radar.py`，只用 Python 标准库，无需安装依赖。
 
 ```bash
-python {baseDir}/scripts/radar.py search "关键词"                    # 默认：验链 + 质检 + 最多 10 条
-python {baseDir}/scripts/radar.py search "词1" "词2" --prefer "免广告,纯净"
-python {baseDir}/scripts/radar.py search "关键词" --kind 影音        # 手动指定类型
-python {baseDir}/scripts/radar.py search "关键词" --cat 安卓软件      # 分类过滤（中文名）
-python {baseDir}/scripts/radar.py search "关键词" --pan quark,baidu  # 单次限定网盘（优先于记忆）
-python {baseDir}/scripts/radar.py search "关键词" --no-memory        # 单次忽略记忆
-python {baseDir}/scripts/radar.py search "关键词" --refresh          # 不用缓存，强制现采
-python {baseDir}/scripts/radar.py search "关键词" --limit 20 --json  # 要更多/给模型判断
-python {baseDir}/scripts/radar.py prefs                             # 记住「只搜/不搜哪些盘」
-python {baseDir}/scripts/radar.py verify "https://pan.quark.cn/s/xxx"   # 单独验链，可批量
-python {baseDir}/scripts/radar.py transfer "<分享链接>"              # 转存 + 回读确认（见 §七）
-python {baseDir}/scripts/radar.py watch add "片名" --total 36        # 追更订阅（见 §八）
-python {baseDir}/scripts/radar.py cats                              # 分类清单
-python {baseDir}/scripts/radar.py probe                             # 本机网盘 CLI 与渲染能力
+python scripts/radar.py search "关键词"                    # 默认：验链 + 质检 + 最多 10 条
+python scripts/radar.py search "词1" "词2" --prefer "免广告,纯净"
+python scripts/radar.py search "关键词" --kind 影音        # 手动指定类型
+python scripts/radar.py search "关键词" --cat 安卓软件      # 分类过滤（中文名）
+python scripts/radar.py search "关键词" --pan quark,baidu  # 单次限定网盘（优先于记忆）
+python scripts/radar.py search "关键词" --no-memory        # 单次忽略记忆
+python scripts/radar.py search "关键词" --refresh          # 不用缓存，强制现采
+python scripts/radar.py search "关键词" --limit 20 --json  # 要更多/给模型判断
+python scripts/radar.py prefs                             # 记住「只搜/不搜哪些盘」
+python scripts/radar.py verify "https://pan.quark.cn/s/xxx"   # 单独验链，可批量
+python scripts/radar.py transfer "<分享链接>"              # 转存 + 回读确认（见 §七）
+python scripts/radar.py watch add "片名" --total 36        # 追更订阅（见 §八）
+python scripts/radar.py cats                              # 分类清单
+python scripts/radar.py probe                             # 本机网盘 CLI 与渲染能力
 ```
 
 默认已经做了这些事，**不需要再手动加参数**：类型判断、网盘记忆、服务端网盘过滤、缓存、验链（`--no-verify` 才关）、
@@ -292,10 +276,10 @@ python {baseDir}/scripts/radar.py probe                             # 本机网�
 | 「夸克网盘助手」技能 | 装了 `quark-drive` 技能且抓过 `cookie.txt` | 夸克（走网页端接口，Windows 也能用） |
 
 ```bash
-python {baseDir}/scripts/radar.py transfer "<分享链接>"              # 自动判断网盘并转存
-python {baseDir}/scripts/radar.py transfer "<链接>" --pwd wdix -d /apps/bdpan/某目录
-python {baseDir}/scripts/radar.py transfer "<链接>" --dry-run        # 只看会执行什么，不动手
-python {baseDir}/scripts/radar.py transfer "<链接>" --check          # 只看通道能力与登录态，不转存
+python scripts/radar.py transfer "<分享链接>"              # 自动判断网盘并转存
+python scripts/radar.py transfer "<链接>" --pwd wdix -d /apps/bdpan/某目录
+python scripts/radar.py transfer "<链接>" --dry-run        # 只看会执行什么，不动手
+python scripts/radar.py transfer "<链接>" --check          # 只看通道能力与登录态，不转存
 ```
 
 **夸克通道的落点**：没给 `-d` 时不会往根目录乱丢，而是在根目录下找（没有就建）一个 `网盘搜索神器` 文件夹。
@@ -326,11 +310,11 @@ python {baseDir}/scripts/radar.py transfer "<链接>" --check          # 只看�
 我们不用：订阅状态落一个本地 JSON，由**定时任务**触发检查。
 
 ```bash
-python {baseDir}/scripts/radar.py watch add "庆余年" --season 2 --total 36
-python {baseDir}/scripts/radar.py watch list
-python {baseDir}/scripts/radar.py watch check                 # 人工看一次
-python {baseDir}/scripts/radar.py watch check --json          # 给模型判断要不要打扰用户
-python {baseDir}/scripts/radar.py watch remove w123456
+python scripts/radar.py watch add "庆余年" --season 2 --total 36
+python scripts/radar.py watch list
+python scripts/radar.py watch check                 # 人工看一次
+python scripts/radar.py watch check --json          # 给模型判断要不要打扰用户
+python scripts/radar.py watch remove w123456
 ```
 
 check 的口径：
@@ -348,7 +332,7 @@ check 的口径：
 
 **要真正"自动盯"，就配合定时任务**：用户说"盯着这份资源"时，除了 `watch add`，还应主动问一句
 "要不要我每天定时帮你看"，得到同意后创建一个每天固定时间的自动化，让它在到点时执行
-`python {baseDir}/scripts/radar.py watch check --json`，有更新才提醒。
+`python scripts/radar.py watch check --json`，有更新才提醒。
 
 ## 九、加一个新源（一条记录）
 

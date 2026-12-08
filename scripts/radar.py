@@ -2369,10 +2369,51 @@ def _readback(name, target_dir):
 # 并登录过一次（cookie.txt），转存就能全自动。凭证留在那个技能目录里，
 # 本技能只调用、不读取、不复制、不打印。
 
-QUARK_SKILL_PATHS = [
-    os.path.join(os.path.expanduser("~"), ".workbuddy", "skills", "quark-drive", "scripts"),
-    os.path.join(os.path.expanduser("~"), ".workbuddy", "skills", "quark-drive"),
-]
+def _quark_skill_paths():
+    """找「夸克网盘助手」技能目录。可用 PAN_RADAR_QUARK_DIR 覆盖（路径分隔符分隔）。
+
+    不写死任何客户端目录：主流 agent 的 skills 目录都试一遍，本技能所在目录的
+    同级也找一遍（方便把两个技能并排放）。找不到就等于没装，功能自动降级。
+    """
+    cands = []
+    env = os.environ.get("PAN_RADAR_QUARK_DIR", "").strip()
+    if env:
+        for p in env.replace(";", os.pathsep).split(os.pathsep):
+            p = p.strip()
+            if p:
+                cands.append(os.path.join(p, "scripts"))
+                cands.append(p)
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    roots = [
+        os.path.dirname(here),
+        os.path.join(os.path.expanduser("~"), ".workbuddy", "skills"),
+        os.path.join(os.path.expanduser("~"), ".claude", "skills"),
+        os.path.join(os.path.expanduser("~"), ".agents", "skills"),
+        os.path.join(os.path.expanduser("~"), ".trae-cn", "skills"),
+        os.path.join(os.path.expanduser("~"), ".config", "agents", "skills"),
+    ]
+    for r in roots:
+        for name in ("quark-drive", "quarkclouddrive"):
+            cands.append(os.path.join(r, name, "scripts"))
+            cands.append(os.path.join(r, name))
+    seen, out = set(), []
+    for c in cands:
+        if c not in seen:
+            seen.add(c)
+            out.append(c)
+    return out
+
+
+QUARK_SKILL_PATHS = _quark_skill_paths()
+
+
+def _quark_login_cmd():
+    """给出 get_cookie.py 的真实路径；找不到就给通用写法。"""
+    for d in QUARK_SKILL_PATHS:
+        p = os.path.join(d, "get_cookie.py")
+        if os.path.isfile(p):
+            return "python " + p
+    return "python <quark-drive 技能目录>/scripts/get_cookie.py"
 QUARK_FOLDER = "网盘搜索"          # 默认落点：根目录下单独一个文件夹，别往根目录乱丢
 _QUARK_MOD = None
 _QUARK_WHY = ""
@@ -2400,7 +2441,7 @@ def _quark_api():
             return None
         _QUARK_MOD = m
         return m
-    _QUARK_WHY = "没装「夸克网盘助手」技能"
+    _QUARK_WHY = ("没找到「夸克网盘助手」技能（可用环境变量 PAN_RADAR_QUARK_DIR 指定它的目录）")
     return None
 
 
@@ -2441,7 +2482,7 @@ def _quark_transfer(m, url, pwd_hint, want_dir):
         before = {it.get("file_name") for it in (m.list_dir(target)[0] or [])}
     except Exception as e:
         print(f"- 列目录失败（多半是登录态过期）：{e}")
-        print("  重新跑一次 `python ~/.workbuddy/skills/quark-drive/scripts/get_cookie.py` 即可。")
+        print(f"  重新跑一次 `{_quark_login_cmd()}` 即可。")
         return 1
 
     try:
@@ -2528,7 +2569,7 @@ def cmd_transfer(args):
             return _quark_transfer(m, url, args.pwd, args.dir)
         print(f"- {_QUARK_WHY}")
         if "cookie" in _QUARK_WHY:
-            print("  修复：`python ~/.workbuddy/skills/quark-drive/scripts/get_cookie.py`（会开浏览器让你扫码）")
+            print(f"  修复：`{_quark_login_cmd()}`（会开浏览器让你扫码）")
         print()
 
     if not cli:
