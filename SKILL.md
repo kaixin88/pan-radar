@@ -1,6 +1,22 @@
 ---
 name: pan-radar
 description: |-
+  Search dozens of public netdisk (cloud drive) resource index sites in parallel in one pass - Quark,
+  Baidu, Aliyun, UC, Xunlei, 115, Tianyi, China Mobile, 123, PikPak and more: 15 netdisk and magnet /
+  eD2k protocols in total, across 55 categories spanning film and series, software, ebooks, music,
+  study material, open courses, design assets and datasets.
+  Broad coverage is the easy part. Picking the right result is not: every link is verified one by one,
+  so dead links and links missing an access code are dropped; different versions of the same resource
+  are grouped together, so a book and its adaptation, or season 1 and season 2, never collapse into one
+  row; and resolution, episode count, audio, subtitles, year and version are extracted so that only the
+  10 most worthwhile results survive.
+  It also remembers your preferences - "Quark only", "no Baidu", "no magnet links" - say it once and
+  it sticks. Plus batch link checking (are these old links still alive?) and update watching for a
+  series or a resource still being filled in.
+  Pure Python standard library, zero dependencies, zero API keys, everything runs locally.
+  Intended only for content you own, are authorized to use, or that is openly licensed; it does not
+  handle modified builds of commercial software, paid content, or shares of unknown origin.
+
   一个名字丢进去，回来的是能用的那几条。
   数十个资源站与镜像索引并行检索，一次同时打到夸克、百度、阿里、UC、迅雷、115、天翼、移动、
   123、PikPak 等 15 种网盘和磁力 / 电驴协议，覆盖 55 个分类——影视剧集、软件工具与客户端、
@@ -14,11 +30,11 @@ description: |-
   手上这批链接还有效吗——批量跑一遍，可用与失效分两栏给你；
   追剧——订阅一部在更新的剧，有新集数时提示你，到了完结还能提醒你收工。
   搜到不等于可以用，请自行确认内容的授权与来源。
-license: MIT
+version: 1.1.1
 allowed-tools: "read, exec"
 metadata:
   display_name: 网盘搜索神器
-  version: 0.6.0
+  version: 1.1.1
   homepage: https://github.com/kaixin88/pan-radar
 ---
 
