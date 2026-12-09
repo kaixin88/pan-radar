@@ -29,12 +29,11 @@ description: |-
   另外两件顺手的事：
   手上这批链接还有效吗——批量跑一遍，可用与失效分两栏给你；
   追剧——订阅一部在更新的剧，有新集数时提示你，到了完结还能提醒你收工。
-  搜到不等于可以用，请自行确认内容的授权与来源。
-version: 1.1.1
+version: 1.1.3
 allowed-tools: "read, exec"
 metadata:
   display_name: 网盘搜索神器
-  version: 1.1.1
+  version: 1.1.3
   homepage: https://github.com/kaixin88/pan-radar
 ---
 
