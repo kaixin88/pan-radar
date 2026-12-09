@@ -1,4 +1,4 @@
-# 网盘搜索神器 · pan-radar
+# 网盘搜索 · pan-radar
 
 一个 **Agent Skill**：把「帮我找 XX 的网盘链接」变成能直接点开的结果。
 
