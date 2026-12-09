@@ -97,12 +97,13 @@ SOURCES = {
 }
 
 # 来源优先级在打分里的加权（数值来自 SOURCES.priority；越小越优先）
-# 目的：**意思相近时主力源稳定排在前面**。但"谁是主力"取决于搜什么：
-#   · 影音 → PanSou（宝库「影视」分类 2026-12-09 实测 556 条，仍远窄于 PanSou 的聚合量）
-#   · 软件/游戏/电子书 → 宝库（直链齐、有版本号、有分类）
-# ⚠ 这份加权只影响「意思相近」时的先后，不会让宝库独有的结果消失；
-#   同一份资源被两源同时命中时，主记录已经固定取宝库（见 _merge 里的 priority 比较）。
-SRC_BONUS = {"media": {1: 0, 2: 12}, "other": {1: 12, 2: 0}}
+# 宝库两个场景都给正分：它直链齐、有分类、有版本号，条目普遍比聚合镜像干净。
+# 曾经影音场景给宝库 0、PanSou 12（理由是「宝库影视只有 40 余条」），
+# 2026-12-09 实测该分类已有 556 条，且 PanSou 在影音上大量是磁力，理由已不成立。
+# ⚠ 这份加分**只在标题确实命中查询词时才生效**（见 _score 里的 hit_kws 判断）：
+#   否则一条仅因同分类被带回来的宝库杂鱼，会借着这 15 分反超别家的精确命中结果。
+# ⚠ 同一份资源被两源同时命中时，主记录固定取宝库（见 _merge 里的 priority 比较）。
+SRC_BONUS = {"media": {1: 15, 2: 0}, "other": {1: 15, 2: 0}}
 
 
 # ───────────────────────── 意图识别：搜的是什么 ─────────────────────────
@@ -598,7 +599,10 @@ def _spec_line(rec):
 
 
 _WORK_STRIP = re.compile(
-    r"(全\s*\d{1,4}\s*[集话期]|更新至\s*\d{1,4}|第\s*[\d一二三四五六七八九十]{1,3}\s*[季部]|"
+    r"(全\s*\d{1,4}\s*[集话期]|第\s*[\d一二三四五六七八九十]{1,3}\s*[季部]|"
+    # 「更新至14」「更新06」「更06」「更至06」都是同一个意思：进度标记，不是作品名的一部分。
+    # 少了这一支，「某剧 更06」会算出独立的作品键，同一部剧被劈成两组、版本数也被拆散。
+    r"更\s*新?\s*至?\s*\d{1,4}\s*[集话期]?|"
     r"\d{3,4}\s*[pP]|4K|8K|中字|中英双字|国语|粤语|完结|合集|全集|蓝光|原盘)", re.I)
 
 # 标题开头的站点标签，如「[夸克网盘]」「【高清】」「[迅雷]」——不是作品名，先摘掉再去切
@@ -1349,6 +1353,35 @@ def _norm_title(t):
     return t.lower()
 
 
+MAGNET_PANS = {"magnet", "ed2k"}
+
+
+def _is_magnet_only(rec):
+    """这条记录只有磁力/电驴，没有任何网盘分享。"""
+    pans = [p for p in (rec.get("pans") or [rec.get("pan")]) if p]
+    return bool(pans) and all(p in MAGNET_PANS for p in pans)
+
+
+def _demagnetize(records):
+    """磁力/电驴做兜底：只要有一份真网盘版，就不列磁力版。
+
+    实测反例（2026-12-09 搜「无声的回响」）：PanSou 回来 190 多条磁力，
+    种子名天生信息全（全14集/中文字幕/国语/H265 全中），规格分比夸克那条高，
+    组内前 3 行全是磁力，能直接转存的夸克被挤到第 4 行。
+    用户要的是能一键保存到自己网盘的链接，磁力只是「实在没有网盘」时的备选。
+
+    整批都是磁力时照常给（冷门资源本来就没人转存）。要强制看磁力用 --magnet。
+    """
+    if not records:
+        return records, 0
+    if not any(_is_magnet_only(r) for r in records):
+        return records, 0
+    kept = [r for r in records if not _is_magnet_only(r)]
+    if not kept:
+        return records, 0
+    return kept, len(records) - len(kept)
+
+
 def _dedupe_same_title(records):
     """同一版本被多个人重复分享（标题一字不差 + 同网盘）时只留一条最好的。
 
@@ -1422,12 +1455,15 @@ def _score(rec, kws, prefs=(), kind="other"):
     media = kind == "影音"
     s = len(rec.get("sources") or []) * 10
     s += PAN_RANK.get(rec.get("pan"), 0)
-    s += SRC_BONUS["media" if media else "other"].get(_src_rank(rec), 0)
     text = _rec_text(rec)
     # 命中越多查询词越切题（名称+年份都中的是真目标，只中年份的是同年的别的东西）
     hit_kws = [k for k in kws if k and _hit(text, k)]
     if hit_kws:
         s += 5 * min(3, len(hit_kws))
+    # 来源加分：**只在标题确实命中查询词时才给**。宝库的加分已提到 15，若无条件加，
+    # 一条只因同分类被带回来的宝库杂鱼（标题里根本没有片名）会反超别家的精确命中结果。
+    if hit_kws:
+        s += SRC_BONUS["media" if media else "other"].get(_src_rank(rec), 0)
     # 偏好词：首个命中给足权重，后面的递减——避免一条标题堆满形容词就刷到最前
     hits = [p for p in prefs if p and _hit(text, p)]
     if hits:
@@ -1450,6 +1486,23 @@ def _score(rec, kws, prefs=(), kind="other"):
         # 电子书/有声书不是「片」：降权 12 分，让它排到正片后面，但不剔除
         if MEDIA_BOOK_NOISE.search(rec.get("title") or ""):
             s -= 12
+        # 新鲜度：影音是「正在更新」的东西，分享日期就是活跃度。
+        # 之前只把日期当同分兜底，结果一部前天才有人分享的新剧，排在几个月前的
+        # 老纪录片后面（实测：搜「无声」时新剧排第 7）。这里给近期条目小幅加权，
+        # 上限 +8，不足以盖过「片名精确命中」，只用来分开同档里的新旧。
+        dk = _date_key(rec)
+        if dk:
+            try:
+                age = (datetime.date.today()
+                       - datetime.date(dk // 10000, dk // 100 % 100, dk % 100)).days
+            except ValueError:
+                age = None
+            if age is not None and -1 <= age <= 3:
+                s += 8
+            elif age is not None and age <= 7:
+                s += 5
+            elif age is not None and age <= 30:
+                s += 2
     # 标题就是用户要找的那个东西（而非"含它的某个合集/杂鱼"）→ 排在前面
     tn = _norm_title(rec.get("title"))
     for k in kws:
@@ -1761,18 +1814,28 @@ def _verify_order(records, cap, grouping):
             buckets[k] = []
             order.append(k)
         buckets[k].append(r)
-    picked, i = [], 0
+    # 第 1 组是用户最可能要的那部作品，先给它一批名额（与展示配额同步：第 1 组 3 行）。
+    # 否则组数多于 cap 时每组只轮到第 1 名，第 1 组的第 2、3 名永远验不到，最后按
+    # 「没轮到」沉底 —— 实测搜「两京十五日」时，宝库那条干净的「（2026）」正是这样
+    # 被挤掉的：它分数最高，却因为组内排第 2 且 200 多个版本里轮不到验链，一条不显示。
+    picked, taken = [], {k: 0 for k in order}
+    first = order[0] if order else None
+    if first:
+        n = min(cap, 8, len(buckets[first]))
+        picked.extend(buckets[first][:n])
+        taken[first] = n
     while len(picked) < cap:
         added = False
         for k in order:
             if len(picked) >= cap:
                 break
-            if i < len(buckets[k]):
-                picked.append(buckets[k][i])
+            idx = taken[k]
+            if idx < len(buckets[k]):
+                picked.append(buckets[k][idx])
+                taken[k] = idx + 1
                 added = True
         if not added:
             break
-        i += 1
     return picked
 
 
@@ -1805,7 +1868,7 @@ def _clip(text, n):
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def _group_works(records, kws, cap):
+def _group_works(records, kws, cap, prefs=(), kind="影音"):
     """按作品归组并分配展示额度，总数不超过 cap 行。
 
     关键是**第一组多给几条**：用户搜某部作品，最相关那条下面有 10 个版本，
@@ -1818,17 +1881,52 @@ def _group_works(records, kws, cap):
             buckets[k] = []
             order.append(k)
         buckets[k].append(r)
+
+    # 「第1季」与「没写季」是同一部剧。单季剧的分享一半带 S01、一半不带（种子名的
+    # Silent.Echoes.S01 就是唯一线索），不合并会变成「192 个版本」+「另 5 个版本」两组，
+    # 用户以为有两部、还找不到那 5 条。只在「无季组已存在」时并，多季剧不受影响。
+    for k in list(buckets):
+        if k[1] == "S1" and (k[0], "") in buckets:
+            tgt = (k[0], "")
+            for r in buckets.pop(k):
+                r["work"] = tgt
+                buckets[tgt].append(r)
+            if k in order:
+                order.remove(k)
+
     order = order[:cap]
 
     # 组标题必须在「按规格重排」之前算：年份众数平票时取组内最先出现的那条，
     # 而最先出现那条正是分数最高的那条；先排序再算标签，标签会跟着规格一起跳。
     labels = {k: _work_label(buckets[k], kws, k[1]) for k in order}
 
-    # 组内把「抽得出规格」的排前面：这一列是用户比版本的唯一依据，
-    # 让一条「未标规格」占着首行，等于把最有信息量的那条挤下去。
-    # 稳定排序，同类里仍按分数原序。
+    # 组内按**分数**排，不再按「抽得出几个规格」硬排。
+    # 原来只按规格数量排，等于把 _score 整条链路（相关性、来源权重、新鲜度）在组内
+    # 全部作废：宝库那条「两京十五日（2026）」标题干净、抽不到 4K/集数，反而排在
+    # 「4K//，，热映中……」这类堆词标题之后，最后被 quota 挤掉、一条都不显示。
+    # 规格分在 _score 里已经有了（抽到最多 +5，抽不到 -6），不需要在这里按数量再强排一次。
+    # 组内排序三层：
+    #   1. 可打开的优先 —— 验链结论是硬事实，不能因为一条没验到的高分排到前面。
+    #   2. 分数按 10 分一档 —— 差 10 分以上说明相关性确实不同，让分数说话；
+    #      10 分以内算同档。
+    #   3. 同档内「有规格的优先」—— 保留原设计意图（用户要拿这一列比版本），
+    #      但只当微调，不再让规格数量一票否决相关性。
+    # 之前是「规格数量硬排」，副作用是宝库那条标题干净的记录（抽不到 4K/集数）
+    # 直接沉底、被 quota 挤掉一条都不显示；反过来纯按分数排，一条「未标规格」
+    # 又会顶到首行。分档是这两者的折中。
+    vrank = {"ALIVE": 0, "SKIP": 1, "UNKNOWN": 2, "DEAD": 9}
+
+    def _inkey(r):
+        sc = _score(r, kws, prefs, kind)
+        return (vrank.get(r.get("verdict"), 3),
+                -(sc // 10),
+                0 if r.get("specs") else 1,
+                -sc,
+                -len(r.get("specs") or {}),
+                -_date_key(r))
+
     for k in buckets:
-        buckets[k].sort(key=lambda r: -len(r.get("specs") or {}))
+        buckets[k].sort(key=_inkey)
 
     quota, remaining = {}, cap
     for i, k in enumerate(order):
@@ -1972,6 +2070,9 @@ def _source_warnings(meta):
 
 def _append_debug(lines, meta):
     warns = _source_warnings(meta)
+    if meta.get("dropped_magnet"):
+        warns = warns + [f"> 已隐去 {meta['dropped_magnet']} 条磁力/电驴版"
+                         f"（有网盘版时只列网盘，--magnet 可显示）"]
     if not meta.get("debug"):
         if warns:
             lines += [""] + warns
@@ -2168,6 +2269,7 @@ def cmd_search(args):
 
     meta = {"sources": [], "verify": args.verify, "debug": getattr(args, "debug", False),
             "query": kws, "prefer": prefs, "dropped_need_pwd": 0, "dropped_dead": 0,
+            "dropped_magnet": 0,
             "kind": kind, "kind_confident": kind_confident, "memory": sorted(set(mem_note)),
             "cloud_types": sorted(cloud_types) if cloud_types else [], "cache_hits": 0}
 
@@ -2274,20 +2376,29 @@ def cmd_search(args):
                 continue
             kept.append(r)
         records = kept
-        # 排序：可打开 > 无法判定（磁力/验证墙）> 待复核 > 还没轮到验的，同档内按相关分
-        rank = {"ALIVE": 0, "SKIP": 1, "UNKNOWN": 2, "DEAD": 9}
-        records.sort(key=lambda r: (rank.get(r.get("verdict"), 3), _exact_rank(r, kws),
-                                    -_score(r, kws, prefs, kind), -_date_key(r)))
+
+    # 排序：可打开 > 无法判定（磁力/验证墙）> 待复核 > 还没轮到验的，同档内按相关分。
+    # 这一步必须在 `if args.verify` 之外：--no-verify 时整块被跳过，记录会保持 merge
+    # 顺序（等于随机），组内再按分数排也救不回来。没验的记录 verdict 为空，统一落到
+    # rank=3，排序结果退化为「精确匹配 → 相关分 → 新鲜度」，正是要的效果。
+    _rank = {"ALIVE": 0, "SKIP": 1, "UNKNOWN": 2, "DEAD": 9}
+    records.sort(key=lambda r: (_rank.get(r.get("verdict"), 3), _exact_rank(r, kws),
+                                -_score(r, kws, prefs, kind), -_date_key(r)))
 
     # 同版本重复分享只留一条（验链后再做，才能挑到活着的那份）
     records = _dedupe_same_title(records)
+
+    # 磁力兜底：有真网盘版就不列磁力。必须在截断/分组之前做，否则 limit 的名额
+    # 会先被 190 多条磁力占满，真正能找到的网盘版反而挤不进来。
+    if not getattr(args, "magnet", False):
+        records, meta["dropped_magnet"] = _demagnetize(records)
 
     total_found = len(records)
     meta["total_found"] = total_found
 
     if grouping and records:
         # 作品级分组：总行数受 limit 控制——第 1 组 3 行、其余各 1 行，有余额再轮流补
-        groups = _group_works(records, kws, limit)
+        groups = _group_works(records, kws, limit, prefs, kind)
         flat = [r for _k, rs, _l in groups for r in rs]
         meta["groups"] = []
         for k, rs, label in groups:
@@ -2981,6 +3092,8 @@ def main(argv=None):
     p2.add_argument("--verify-limit", type=int, default=0, help="最多验多少条（默认 limit×2）")
     p2.add_argument("--keep-need-pwd", dest="keep_need_pwd", action="store_true",
                     help="保留「活着但缺提取码」的条目（默认按质检剔除）")
+    p2.add_argument("--magnet", action="store_true",
+                    help="保留磁力/电驴（默认有网盘版就不列磁力，只做兜底）")
     p2.add_argument("--debug", action="store_true", help="显示来源明细与采集提示（默认不展示给用户）")
     p2.add_argument("--refresh", action="store_true", help="强制刷新，不用本地查询缓存")
     p2.add_argument("--cache-ttl", type=int, default=1800,
