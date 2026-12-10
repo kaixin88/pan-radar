@@ -24,11 +24,11 @@ description: |-
   优选——把清晰度、集数、语言字幕、年份、版本号抽出来，只留最值得看的 10 条以内。
   越用越懂你：只搜夸克、不要百度、磁力别给我，说过一次就不用再说，长久记忆更加懂你。
   更多功能使用中发现它的强大！
-version: 1.1.7
+version: 1.1.8
 allowed-tools: "read, exec"
 metadata:
   display_name: 网盘搜索
-  version: 1.1.7
+  version: 1.1.8
   homepage: https://github.com/kaixin88/pan-radar
 ---
 
