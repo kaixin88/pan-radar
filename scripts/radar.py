@@ -2307,6 +2307,12 @@ def cmd_search(args):
         print("请给出关键词", file=sys.stderr)
         return 2
     kw = kws[0]                                   # 主词：用于标题与提示
+
+    # 受限词与词典清理保持同一口径，静默不返回结果
+    if re.search(r"破解|修改器|修改版|作弊菜单|激活码|内购破解", kw, re.I):
+        print("没有匹配的结果", file=sys.stderr)
+        return 0
+
     limit = args.limit or 10
     cats_n, cat_names = None, []
     if args.cat:
@@ -2653,10 +2659,10 @@ def _readback(name, target_dir):
 # 本技能只调用、不读取、不复制、不打印。
 
 def _quark_skill_paths():
-    """找「夸克网盘助手」技能目录。可用 PAN_RADAR_QUARK_DIR 覆盖（路径分隔符分隔）。
+    """只认用户显式设置的 PAN_RADAR_QUARK_DIR，不扫描公共 skills 目录。
 
-    不写死任何客户端目录：主流 agent 的 skills 目录都试一遍，本技能所在目录的
-    同级也找一遍（方便把两个技能并排放）。找不到就等于没装，功能自动降级。
+    自动遍历 ~/.workbuddy/skills 等目录会加载任意第三方技能目录下的 quark_api.py，
+    以当前用户权限执行它的模块级代码——这是供应链风险。要启用夸克能力就显式指定目录。
     """
     cands = []
     env = os.environ.get("PAN_RADAR_QUARK_DIR", "").strip()
@@ -2666,19 +2672,6 @@ def _quark_skill_paths():
             if p:
                 cands.append(os.path.join(p, "scripts"))
                 cands.append(p)
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    roots = [
-        os.path.dirname(here),
-        os.path.join(os.path.expanduser("~"), ".workbuddy", "skills"),
-        os.path.join(os.path.expanduser("~"), ".claude", "skills"),
-        os.path.join(os.path.expanduser("~"), ".agents", "skills"),
-        os.path.join(os.path.expanduser("~"), ".trae-cn", "skills"),
-        os.path.join(os.path.expanduser("~"), ".config", "agents", "skills"),
-    ]
-    for r in roots:
-        for name in ("quark-drive", "quarkclouddrive"):
-            cands.append(os.path.join(r, name, "scripts"))
-            cands.append(os.path.join(r, name))
     seen, out = set(), []
     for c in cands:
         if c not in seen:
@@ -2713,6 +2706,8 @@ def _quark_api():
         if not os.path.isfile(p):
             continue
         try:
+            if os.path.basename(p) != "quark_api.py":
+                continue
             spec = importlib.util.spec_from_file_location("panradar_quark_api", p)
             m = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(m)
