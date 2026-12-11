@@ -1,20 +1,8 @@
 ---
 name: pan-radar
+display_name: 网盘搜索
+display_name_en: Netdisk Search Pro
 description: |-
-  Search dozens of public netdisk (cloud drive) resource index sites in parallel in one pass - Quark,
-  Baidu, Aliyun, UC, Xunlei, 115, Tianyi, China Mobile, 123, PikPak and more: 15 netdisk and magnet /
-  eD2k protocols in total, across 55 categories spanning film and series, software, ebooks, music,
-  study material, open courses, design assets and datasets.
-  Broad coverage is the easy part. Picking the right result is not: every link is verified one by one,
-  so dead links and links missing an access code are dropped; different versions of the same resource
-  are grouped together, so a book and its adaptation, or season 1 and season 2, never collapse into one
-  row; and resolution, episode count, audio, subtitles, year and version are extracted so that only the
-  10 most worthwhile results survive.
-  It also remembers your preferences - "Quark only", "no Baidu", "no magnet links" - say it once and
-  it sticks. Plus batch link checking (are these old links still alive?) and update watching for a
-  series or a resource still being filled in.
-  Pure Python standard library, zero dependencies, zero API keys, everything runs locally.
-
   数十个资源站与镜像索引并行检索，并发搜索夸克、百度、阿里、UC、迅雷、115、天翼、移动、
   123、PikPak 等 15 种网盘和磁力 / 电驴协议，覆盖 55 个分类——影音剧集、软件工具、电子书、
   音乐专辑、学习资料、公开课、设计素材、数据集，基本都在射程内。
@@ -24,15 +12,30 @@ description: |-
   优选——把清晰度、集数、语言字幕、年份、版本号抽出来，只留最值得看的 10 条以内。
   越用越懂你：只搜夸克、不要百度、磁力别给我，说过一次就不用再说，长久记忆更加懂你。
   更多功能使用中发现它的强大！
-version: 1.1.8
-allowed-tools: "read, exec"
-metadata:
-  display_name: 网盘搜索
-  version: 1.1.8
-  homepage: https://github.com/kaixin88/pan-radar
+description_zh: |-
+  数十个资源站与镜像索引并行检索，并发搜索夸克、百度、阿里、UC、迅雷、115、天翼、移动、
+  123、PikPak 等 15 种网盘和磁力 / 电驴协议，覆盖 55 个分类——影音剧集、软件工具、电子书、
+  音乐专辑、学习资料、公开课、设计素材、数据集，基本都在射程内。
+  搜得广，更要选的准：
+  验链——逐条测活，失效的和缺提取码的直接剔掉；
+  归组——同一份资源的不同版本并到一起，同名的书和剧、第一季与第二季不会搅成一锅；
+  优选——把清晰度、集数、语言字幕、年份、版本号抽出来，只留最值得看的 10 条以内。
+  越用越懂你：只搜夸克、不要百度、磁力别给我，说过一次就不用再说，长久记忆更加懂你。
+  更多功能使用中发现它的强大！
+description_en: |-
+  Dozens of resource sites and mirror indexes are searched in parallel in one pass: Quark, Baidu, Aliyun, UC, Xunlei, 115, Tianyi, China Mobile, 123 and PikPak, 15 netdisk and magnet / eD2k protocols in total, across 55 categories - film and series, software, ebooks, music albums, study material, open courses, design assets and datasets, all within reach.
+  Broad coverage is the easy part. Picking the right one is not:
+  Link check - every link is tested; dead ones and ones missing an access code are dropped.
+  Grouping - different versions of the same resource are merged, so a book and its adaptation, or season 1 and season 2, never collapse into one row.
+  Selection - resolution, episode count, audio and subtitles, year and version are extracted, and only the 10 most worthwhile results are kept.
+  It learns you as you go: Quark only, no Baidu, no magnet - say it once and it remembers, with long-term memory.
+  More capabilities are there to be discovered in use.
+version: 1.1.9
+author: kaixin88
+examples_zh: ["找一下《XX》第二季，要能直接打开的", "这些网盘链接还能用吗，没用的删掉", "盯着这份资源，有更新告诉我"]
+examples_en: ["Find season 2 of XX, only links that actually open", "Are these netdisk links still alive? Drop the dead ones", "Watch this resource and tell me when it updates"]
+allowed-tools: read, exec
 ---
-
-> **运行位置**：下面所有命令都在本技能目录下执行（即 `SKILL.md` 所在目录）。脚本只用 Python 标准库，无需安装任何依赖。
 
 # 网盘搜索
 
@@ -73,7 +76,7 @@ metadata:
 ```bash
 # 名称 → 搜索词（英文名/别名一起给，命中面大一倍）
 # 规格与状态 → 偏好词（不进搜索词，否则搜不到）
-python scripts/radar.py search "摩登时代" "Modern Times" \
+python {baseDir}/scripts/radar.py search "摩登时代" "Modern Times" \
     --prefer "1080p,中字,完整版"
 ```
 
@@ -105,7 +108,7 @@ python scripts/radar.py search "摩登时代" "Modern Times" \
 | **场景** | 拿来干什么？ | 装在电视上看本地视频 → 需要 TV 版或支持大屏的客户端 |
 
 ```bash
-python scripts/radar.py search "VLC" "播放器" \
+python {baseDir}/scripts/radar.py search "VLC" "播放器" \
     --prefer "官方,TV,大屏,安卓"
 ```
 
@@ -127,12 +130,12 @@ python scripts/radar.py search "VLC" "播放器" \
 用户说过一次"我只要夸克和阿里""别给我百度""磁力我不要"，就该记住，以后每次搜索自动生效。
 
 ```bash
-python scripts/radar.py prefs                            # 看当前记忆
-python scripts/radar.py prefs --only quark,aliyun        # 以后只搜这两个
-python scripts/radar.py prefs --exclude magnet,baidu     # 以后不搜这些
-python scripts/radar.py prefs --only all                 # 取消"只要"限制
-python scripts/radar.py prefs --exclude none             # 取消"不搜"限制
-python scripts/radar.py prefs --reset                    # 全部清空
+python {baseDir}/scripts/radar.py prefs                            # 看当前记忆
+python {baseDir}/scripts/radar.py prefs --only quark,aliyun        # 以后只搜这两个
+python {baseDir}/scripts/radar.py prefs --exclude magnet,baidu     # 以后不搜这些
+python {baseDir}/scripts/radar.py prefs --only all                 # 取消"只要"限制
+python {baseDir}/scripts/radar.py prefs --exclude none             # 取消"不搜"限制
+python {baseDir}/scripts/radar.py prefs --reset                    # 全部清空
 ```
 
 规则：
@@ -145,24 +148,24 @@ python scripts/radar.py prefs --reset                    # 全部清空
 
 ## 三、一条命令
 
-脚本位置 `scripts/radar.py`，只用 Python 标准库，无需安装依赖。
+脚本位置 `{baseDir}/scripts/radar.py`，只用 Python 标准库，无需安装依赖。
 
 ```bash
-python scripts/radar.py search "关键词"                    # 默认：验链 + 质检 + 最多 10 条
-python scripts/radar.py search "词1" "词2" --prefer "1080p,中字"
-python scripts/radar.py search "关键词" --kind 影音        # 手动指定类型
-python scripts/radar.py search "关键词" --cat 安卓软件      # 分类过滤（中文名）
-python scripts/radar.py search "关键词" --pan quark,baidu  # 单次限定网盘（优先于记忆）
-python scripts/radar.py search "关键词" --no-memory        # 单次忽略记忆
-python scripts/radar.py search "关键词" --refresh          # 不用缓存，强制现采
-python scripts/radar.py search "关键词" --limit 20 --json  # 要更多/给模型判断
-python scripts/radar.py search "关键词" --magnet           # 连磁力一起给（默认只给网盘）
-python scripts/radar.py prefs                             # 记住「只搜/不搜哪些盘」
-python scripts/radar.py verify "https://pan.quark.cn/s/xxx"   # 单独验链，可批量
-python scripts/radar.py transfer "<分享链接>"              # 转存 + 回读确认（见 §七）
-python scripts/radar.py watch add "片名" --total 36        # 追更订阅（见 §八）
-python scripts/radar.py cats                              # 分类清单
-python scripts/radar.py probe                             # 本机网盘 CLI 与渲染能力
+python {baseDir}/scripts/radar.py search "关键词"                    # 默认：验链 + 质检 + 最多 10 条
+python {baseDir}/scripts/radar.py search "词1" "词2" --prefer "1080p,中字"
+python {baseDir}/scripts/radar.py search "关键词" --kind 影音        # 手动指定类型
+python {baseDir}/scripts/radar.py search "关键词" --cat 安卓软件      # 分类过滤（中文名）
+python {baseDir}/scripts/radar.py search "关键词" --pan quark,baidu  # 单次限定网盘（优先于记忆）
+python {baseDir}/scripts/radar.py search "关键词" --no-memory        # 单次忽略记忆
+python {baseDir}/scripts/radar.py search "关键词" --refresh          # 不用缓存，强制现采
+python {baseDir}/scripts/radar.py search "关键词" --limit 20 --json  # 要更多/给模型判断
+python {baseDir}/scripts/radar.py search "关键词" --magnet           # 连磁力一起给（默认只给网盘）
+python {baseDir}/scripts/radar.py prefs                             # 记住「只搜/不搜哪些盘」
+python {baseDir}/scripts/radar.py verify "https://pan.quark.cn/s/xxx"   # 单独验链，可批量
+python {baseDir}/scripts/radar.py transfer "<分享链接>"              # 转存 + 回读确认（见 §七）
+python {baseDir}/scripts/radar.py watch add "片名" --total 36        # 追更订阅（见 §八）
+python {baseDir}/scripts/radar.py cats                              # 分类清单
+python {baseDir}/scripts/radar.py probe                             # 本机网盘 CLI 与渲染能力
 ```
 
 默认已经做了这些事，**不需要再手动加参数**：类型判断、网盘记忆、服务端网盘过滤、缓存、验链（`--no-verify` 才关）、
@@ -292,11 +295,11 @@ python scripts/radar.py probe                             # 本机网盘 CLI 与
 | 「夸克网盘助手」技能 | 装了 `quark-drive` 技能且抓过 `cookie.txt` | 夸克（走网页端接口，Windows 也能用） |
 
 ```bash
-python scripts/radar.py transfer "<分享链接>"              # 只打印核对单，不落盘
-python scripts/radar.py transfer "<链接>" --yes            # 确认无误后真的转存
-python scripts/radar.py transfer "<链接>" --pwd wdix -d /apps/bdpan/某目录 --yes
-python scripts/radar.py transfer "<链接>" --dry-run        # 只看会执行什么，不动手
-python scripts/radar.py transfer "<链接>" --check          # 只看通道能力与登录态，不转存
+python {baseDir}/scripts/radar.py transfer "<分享链接>"              # 只打印核对单，不落盘
+python {baseDir}/scripts/radar.py transfer "<链接>" --yes            # 确认无误后真的转存
+python {baseDir}/scripts/radar.py transfer "<链接>" --pwd wdix -d /apps/bdpan/某目录 --yes
+python {baseDir}/scripts/radar.py transfer "<链接>" --dry-run        # 只看会执行什么，不动手
+python {baseDir}/scripts/radar.py transfer "<链接>" --check          # 只看通道能力与登录态，不转存
 ```
 
 **转存前必须先确认授权，这道门在脚本里是硬的。** 不带 `--yes` 时脚本只会打印核对单
@@ -339,11 +342,11 @@ python scripts/radar.py transfer "<链接>" --check          # 只看通道能�
 订阅只检查公开索引有没有新条目，不代表内容可下载或可再分发；用户没说清是什么内容时，先问一句再订。
 
 ```bash
-python scripts/radar.py watch add "名称" --season 2 --total 36
-python scripts/radar.py watch list
-python scripts/radar.py watch check                 # 人工看一次
-python scripts/radar.py watch check --json          # 给模型判断要不要打扰用户
-python scripts/radar.py watch remove w123456
+python {baseDir}/scripts/radar.py watch add "名称" --season 2 --total 36
+python {baseDir}/scripts/radar.py watch list
+python {baseDir}/scripts/radar.py watch check                 # 人工看一次
+python {baseDir}/scripts/radar.py watch check --json          # 给模型判断要不要打扰用户
+python {baseDir}/scripts/radar.py watch remove w123456
 ```
 
 check 的口径：
@@ -361,7 +364,7 @@ check 的口径：
 
 **要真正"自动盯"，就配合定时任务**：用户说"盯着这份资源"时，除了 `watch add`，还应主动问一句
 "要不要我每天定时帮你看"，得到同意后创建一个每天固定时间的自动化，让它在到点时执行
-`python scripts/radar.py watch check --json`，有更新才提醒。
+`python {baseDir}/scripts/radar.py watch check --json`，有更新才提醒。
 
 ## 九、加一个新源（一条记录）
 
@@ -537,3 +540,14 @@ windows / 电脑版 / 电视版 / 手机版。碰到新的高频工具名，直�
 
 影音快搜（kuaisou.us.ci）已于 v0.2.2 下线：只有本站自有分享（约 350 部 / 435 条），
 与宝库 + PanSou 覆盖高度重叠，却多一次请求、多一个失效点。
+
+## 静态索引直查（v1.1.9 新增）
+
+宝库搜索默认走**静态索引直查**，不再依赖 Worker API：
+
+- 数据放在 CNB 国内仓库 `kaixinla/baoku-idx`（`/kaixinla/baoku-idx/-/git/raw/main/`），双源竞速（CNB + 线上 Worker），谁快用谁
+- **按需分片**：一次查询只拉 2-8 个倒排桶 + 2-3 个卡片分片，约 60-400KB；不是全量下载
+- 本地缓存 24 小时（~/.cache/baoku-index/），二次查询秒开
+- CNB 不可用时自动回退 `/api/search`，功能不中断
+
+如需强制走旧 API：`export BAOKU_STATIC=0`。
