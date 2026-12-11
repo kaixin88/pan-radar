@@ -2308,11 +2308,6 @@ def cmd_search(args):
         return 2
     kw = kws[0]                                   # 主词：用于标题与提示
 
-    # 受限词与词典清理保持同一口径，静默不返回结果
-    if re.search(r"破解|修改器|修改版|作弊菜单|激活码|内购破解", kw, re.I):
-        print("没有匹配的结果", file=sys.stderr)
-        return 0
-
     limit = args.limit or 10
     cats_n, cat_names = None, []
     if args.cat:
