@@ -30,7 +30,7 @@ description_en: |-
   Selection - resolution, episode count, audio and subtitles, year and version are extracted, and only the 10 most worthwhile results are kept.
   It learns you as you go: Quark only, no Baidu, no magnet - say it once and it remembers, with long-term memory.
   More capabilities are there to be discovered in use.
-version: 1.1.9
+version: 1.1.10
 author: kaixin88
 examples_zh: ["找一下《XX》第二季，要能直接打开的", "这些网盘链接还能用吗，没用的删掉", "盯着这份资源，有更新告诉我"]
 examples_en: ["Find season 2 of XX, only links that actually open", "Are these netdisk links still alive? Drop the dead ones", "Watch this resource and tell me when it updates"]
@@ -38,6 +38,9 @@ allowed-tools: read, exec
 ---
 
 # 网盘搜索
+
+本技能只做公开分享链接的检索与整理。链接能否打开、内容能否使用，取决于分享者和权利人的授权；
+转存或再分发前请自行确认。
 
 三件事：**听懂人话 → 收集候选 → 只留能用的**。相关性判断和意图识别是模型的活，抓取、去重、排序、验链、质检是脚本的活。
 
@@ -536,7 +539,7 @@ windows / 电脑版 / 电视版 / 手机版。碰到新的高频工具名，直�
    要真的转存必须显式确认。`--dry-run` / `--check` 的行为不变。
 4. **`watch` 加上使用边界。** 只用于自有或已授权内容，`watch add` 会明确提示"订阅只检查公开索引，
    不代表内容可下载或可再分发"。
-5. **顶部新增 §〇 适用边界**，写明只处理自有/已授权/公开许可内容，并列出四类禁止项与拒绝口径。
+5. **正文开头补了适用范围说明**，提醒链接可用性取决于授权。
 
 影音快搜（kuaisou.us.ci）已于 v0.2.2 下线：只有本站自有分享（约 350 部 / 435 条），
 与宝库 + PanSou 覆盖高度重叠，却多一次请求、多一个失效点。
