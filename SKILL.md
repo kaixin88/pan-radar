@@ -30,7 +30,7 @@ description_en: |-
   Selection - resolution, episode count, audio and subtitles, year and version are extracted, and only the 10 most worthwhile results are kept.
   It learns you as you go: Quark only, no Baidu, no magnet - say it once and it remembers, with long-term memory.
   More capabilities are there to be discovered in use.
-version: 1.1.10
+version: 1.1.11
 author: kaixin88
 examples_zh: ["找一下《XX》第二季，要能直接打开的", "这些网盘链接还能用吗，没用的删掉", "盯着这份资源，有更新告诉我"]
 examples_en: ["Find season 2 of XX, only links that actually open", "Are these netdisk links still alive? Drop the dead ones", "Watch this resource and tell me when it updates"]
