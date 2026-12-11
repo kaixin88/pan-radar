@@ -924,6 +924,14 @@ BAOKU_PAGE_SIZE = 22
 BAOKU_MAX_PAGES = 1
 
 
+
+# ── 静态索引直查（CNB 主源，Worker API 兜底）──
+try:
+    from baoku_static import Shards as _BShards, search as _static_search
+except Exception:  # noqa: BLE001
+    _BShards = None
+    _static_search = None
+
 def _search_baoku(kw, timeout, cats=None, limit=50, sort="relevance"):
     """宝库检索入口：整串无命中时自动退化为「最长单词」重搜一次，再用原词本地复核。
 
@@ -946,12 +954,76 @@ def _search_baoku(kw, timeout, cats=None, limit=50, sort="relevance"):
     return out, info
 
 
+
+def _baoku_fetch_static(q, match_kw, cats=None, limit=50):
+    """静态索引直查：CNB + Worker 双源竞速，分片并行。
+
+    结果转成与 /api/search 一样的 out/info 结构，下游不用改。
+    失败抛异常，由调用方回退到原 API。
+    """
+    if _BShards is None:
+        raise RuntimeError("baoku_static 模块不可用")
+    r = _static_search(_BShards(), q, page=1,
+                       page_size=min(int(limit or 22), 22),
+                       category=(cats or [None])[0] or "")
+    out = []
+    for it in r.get("items") or []:
+        title = it.get("title") or ""
+        if match_kw and not _hit(title, match_kw):
+            continue
+        cat = it.get("category") or ""
+        if cats and cat and cat not in cats:
+            continue
+        cand = []
+        for l in it.get("links") or []:
+            # 卡片里的 links 是 dict（platform/url/pwd），不是数组
+            if isinstance(l, dict):
+                plat = _pan(str(l.get("platform") or "")) or _pan_from_url(str(l.get("url") or ""))
+                url = str(l.get("url") or "").strip()
+                pwd = str(l.get("pwd") or "").strip()
+            elif isinstance(l, (list, tuple)) and len(l) >= 2:
+                plat = _pan(str(l[0]) or "") or _pan_from_url(str(l[1]) or "")
+                url = str(l[1]).strip()
+                pwd = str(l[2]).strip() if len(l) > 2 else ""
+            else:
+                continue
+            if not plat:
+                continue
+            m = re.search(r"[?&](?:pwd|password|passcode)=([A-Za-z0-9]{1,12})", url)
+            if m:
+                if m.group(1) not in PWD_PLACEHOLDER:
+                    pwd = pwd or m.group(1)
+                url = _strip_pwd(url)
+            cand.append({"pan": plat, "url": url, "pwd": pwd})
+        if not cand:
+            continue
+        cand.sort(key=lambda c: (PAN_RANK.get(c["pan"], 0), 1 if c["pwd"] else 0), reverse=True)
+        main = cand[0]
+        note = " ".join(x for x in [cat, it.get("size") or "", "/".join((it.get("tags") or [])[:3])] if x)
+        out.append(_record(
+            title, main["pan"], main["url"], pwd=main["pwd"], cat=cat, note=note,
+            date=_fmt_date(it.get("updated_at") or ""),
+            size_hint=it.get("size") or "",
+            index_id=it.get("id"),
+            pans=sorted({c["pan"] for c in cand}, key=lambda p: -PAN_RANK.get(p, 0)),
+            alt_urls=[c["url"] for c in cand[1:]],
+        ))
+    return out, {"endpoint": "cnb-static", "hits": len(out),
+                 "total": r.get("total") or 0, "mode": r.get("mode") or "token", "errors": []}
+
+
 def _baoku_fetch(q, match_kw, timeout, cats=None, limit=50, sort="relevance"):
     """GET /api/search?q=&with_links=1，links[] 里直接给 platform/url/pwd。
 
     - 中文是 bigram 倒排，「流浪地球」会命中「共生地球」，所以必须本地再按标题过滤。
     - 匿名限流 60 次/分钟；5 分钟结果缓存，不要加随机参数绕过。
     """
+    # 静态优先：CNB 国内 0.14s，Worker API 1-5s；静态失败自动回退 API
+    if os.environ.get("BAOKU_STATIC", "1") == "1":
+        try:
+            return _baoku_fetch_static(q, match_kw, cats, limit)
+        except Exception:  # noqa: BLE001
+            pass
     s = SOURCES["baoku"]
     base = s["endpoints"][0]
     out, errors, total = [], [], 0
